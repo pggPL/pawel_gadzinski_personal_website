@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<title>Spacer 3D</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f6f7ed;background:#172d26;font:16px/1.5 system-ui,sans-serif}
+main,iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+main{display:grid;place-items:center;background:radial-gradient(ellipse at 38% 30%,#315446,transparent 70%),#10241f}
+section{width:min(82vw,375px);text-align:center}
+svg{color:#c6dfa0}
+h1{font:normal clamp(38px,8vw,52px) Georgia,serif;letter-spacing:-.04em;margin:12px 0 26px}
+p{color:#dae4d8;font-size:15px;font-variant-numeric:tabular-nums;margin:12px 0}
+progress{display:block;width:100%;height:4px;border:0;border-radius:4px;overflow:hidden;background:#ffffff25;accent-color:#c6dfa0}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:#c6dfa0;transition:width .2s}
+button{color:#152f26;background:#d6ebb8;border:0;border-radius:30px;font:inherit;padding:10px 22px;cursor:pointer;margin-top:12px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<iframe title="Spacer 3D" allow="fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
+<main>
+<section>
+<svg width="86" height="70" viewBox="0 0 86 70" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M1 62Q29 51 84 63M47 57V34m0 12L37 36m10 4 11-11M47 52C15 51 29 10 47 4c18 6 32 47 0 48Z"/>
+<path d="M17 57V41m-3 10C-2 48 9 23 17 20c3 2 6 6 7 11m46 20c12-1 6-20 1-24M68 60V44"/>
+</svg>
+<h1>Spacer 3D</h1>
+<progress hidden aria-label="Pobieranie spaceru"></progress>
+<p role="status">Do otwarcia spaceru potrzebujesz włączonego JavaScriptu.</p>
+<button hidden>Spróbuj ponownie</button>
+</section>
+</main>
+<script>
+const parts=[["part-23f69c24a0c0a4e3.bin", 16777216], ["part-3228f8e60e764047.bin", 16777216], ["part-9f4b1c6eb41ec191.bin", 16777216], ["part-65ed30ec7d6ea40f.bin", 4399633]]
+const statusLine=document.querySelector('p'),bar=document.querySelector('progress')
+const retry=document.querySelector('button'),frame=document.querySelector('iframe')
+retry.onclick=()=>location.reload()
+addEventListener('hashchange',()=>location.reload())
+function error(message,again=false){
+  statusLine.textContent=message
+  bar.hidden=true
+  retry.hidden=!again
+}
+async function download(){
+  const size=parts.reduce((sum,[,n])=>sum+n,0),data=new Uint8Array(size)
+  let count=0,start=0
+  bar.max=size
+  bar.hidden=false
+  function report(){
+    bar.value=count
+    statusLine.textContent='Pobieranie spaceru · '+Math.floor(count/1e6)+' z '+Math.ceil(size/1e6)+' MB'
+  }
+  report()
+  await Promise.all(parts.map(async ([name,length])=>{
+    let offset=start
+    start+=length
+    const end=start
+    const response=await fetch(name,{credentials:'omit',redirect:'error'})
+    if(!response.ok)throw Error()
+    const reader=response.body.getReader()
+    while(true){
+      const {done,value}=await reader.read()
+      if(done)break
+      if(offset+value.length>end)throw Error()
+      data.set(value,offset)
+      offset+=value.length
+      count+=value.length
+      report()
+    }
+    if(offset!==end)throw Error()
+  }))
+  return data
+}
+async function openWalk(){
+  const token=location.hash.slice(1)
+  if(!/^[a-zA-Z0-9_-]{43}$/.test(token))return error('Otwórz pełny link do spaceru wraz z częścią po znaku #.')
+  if(!window.isSecureContext)return error('Otwórz link przez HTTPS.')
+  if(!crypto.subtle||!window.DecompressionStream)return error('Otwórz link w aktualnej wersji Safari, Chrome lub Firefoksa.')
+  const raw=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0))
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+  let bytes=await download()
+  statusLine.textContent='Otwieranie spaceru…'
+  let packed
+  try{
+    packed=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12))
+  }catch{
+    return error('Nie udało się odszyfrować spaceru. Sprawdź, czy link jest kompletny.')
+  }
+  bytes=null
+  const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))
+  packed=null
+  const file=await new Response(stream).blob()
+  const url=URL.createObjectURL(file.slice(0,file.size,'text/html;charset=utf-8'))
+  frame.onload=()=>{
+    if(!frame.contentDocument?.getElementById('state'))return
+    document.querySelector('main').hidden=true
+    frame.contentWindow.focus()
+  }
+  frame.src=url+'#ogrod-budzetowy'
+}
+openWalk().catch(()=>error('Nie udało się wczytać spaceru. Sprawdź połączenie z internetem.',true))
+</script>
+</body>
+</html>
