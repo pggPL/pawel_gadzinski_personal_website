@@ -103,7 +103,7 @@ async function openWalk(){
     document.querySelector('main').hidden=true
     frame.contentWindow.focus()
   }
-  frame.src=url+'#ogrod-budzetowy'
+  frame.src=url
 }
 openWalk().catch(()=>error('Nie udało się wczytać spaceru. Sprawdź połączenie z internetem.',true))
 </script>
